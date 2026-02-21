@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>NFT Gifts</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --tg-bg:           var(--tg-theme-bg-color, #1c1c1e);
+    --tg-sec-bg:       var(--tg-theme-secondary-bg-color, #2c2c2e);
+    --tg-text:         var(--tg-theme-text-color, #ffffff);
+    --tg-hint:         var(--tg-theme-hint-color, #8e8e93);
+    --tg-link:         var(--tg-theme-link-color, #2979ff);
+    --tg-btn:          var(--tg-theme-button-color, #2979ff);
+    --tg-btn-text:     var(--tg-theme-button-text_color, #ffffff);
+    --sep:             rgba(255,255,255,0.08);
+    --green: #34c759;
+    --red:   #ff3b30;
+    --r:     12px;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body {
+    background: var(--tg-bg);
+    color: var(--tg-text);
+    font-family: -apple-system,'SF Pro Text','Helvetica Neue',sans-serif;
+    font-size: 16px;
+    min-height: 100vh;
+    overscroll-behavior: none;
+  }
+
+  /* ── Страницы ── */
+  .page { display:none; flex-direction:column; min-height:100vh; }
+  .page.active { display:flex; }
+
+  /* ── Navbar ── */
+  .navbar {
+    background: var(--tg-bg);
+    padding: max(env(safe-area-inset-top),12px) 16px 0;
+  }
+  .navbar-inner {
+    display:flex; align-items:center; height:44px; position:relative;
+  }
+  .navbar-title {
+    position:absolute; left:0; right:0;
+    text-align:center; font-size:17px; font-weight:600; letter-spacing:-.3px;
+    pointer-events:none;
+  }
+  .back-btn {
+    display:flex; align-items:center; gap:4px;
+    color: var(--tg-link); background:none; border:none;
+    font-size:17px; font-family:inherit; cursor:pointer; padding:0; z-index:1;
+  }
+  .back-btn svg { width:9px; height:16px; }
+
+  /* ── Поисковая строка ── */
+  .searchbar {
+    margin: 10px 16px 0;
+    background: var(--tg-sec-bg);
+    border-radius: 10px;
+    display:flex; align-items:center; gap:8px; padding:9px 12px;
+  }
+  .searchbar svg { color:var(--tg-hint); flex-shrink:0; }
+  .searchbar input {
+    flex:1; background:none; border:none; outline:none;
+    font-size:16px; color:var(--tg-text); font-family:inherit;
+  }
+  .searchbar input::placeholder { color:var(--tg-hint); }
+  .s-clear { color:var(--tg-hint); background:none; border:none; font-size:17px; cursor:pointer; display:none; padding:0; }
+
+  /* ── Список ── */
+  .tl { background:var(--tg-sec-bg); border-radius:var(--r); overflow:hidden; }
+  .ti {
+    display:flex; align-items:center; padding:12px 16px; gap:12px;
+    position:relative; cursor:pointer; min-height:56px;
+    transition: background .1s;
+  }
+  .ti:active { background:rgba(255,255,255,0.06); }
+  .ti + .ti::before {
+    content:''; position:absolute; top:0; left:56px; right:0;
+    height:.5px; background:var(--sep);
+  }
+  .ti-icon {
+    width:40px; height:40px; border-radius:10px;
+    background:var(--tg-bg);
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; flex-shrink:0;
+  }
+  .ti-body { flex:1; min-width:0; }
+  .ti-title { font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ti-sub { font-size:13px; color:var(--tg-hint); margin-top:2px; }
+  .ti-right { display:flex; flex-direction:column; align-items:flex-end; gap:3px; flex-shrink:0; }
+  .ti-val { font-size:15px; font-weight:500; }
+  .chevron { color:rgba(255,255,255,0.22); font-size:20px; margin-left:4px; }
+
+  /* ── Бэйдж ── */
+  .bdg {
+    font-size:12px; font-weight:500; padding:2px 7px; border-radius:20px;
+  }
+  .bdg-g { background:rgba(52,199,89,.15); color:var(--green); }
+  .bdg-r { background:rgba(255,59,48,.15);  color:var(--red);   }
+  .bdg-b { background:rgba(41,121,255,.15); color:var(--tg-link); }
+
+  /* ── Секция label ── */
+  .sec-label {
+    font-size:13px; color:var(--tg-hint);
+    padding:16px 16px 8px;
+    text-transform:uppercase; letter-spacing:.4px;
+  }
+
+  /* ── Кнопки ── */
+  .btn {
+    display:flex; align-items:center; justify-content:center;
+    padding:14px; border-radius:var(--r);
+    font-size:16px; font-weight:600; font-family:inherit;
+    border:none; cursor:pointer; transition:opacity .15s;
+  }
+  .btn:active { opacity:.75; }
+  .btn-p { background:var(--tg-btn); color:var(--tg-btn-text); }
+  .btn-s { background:var(--tg-sec-bg); color:var(--tg-text); }
+
+  /* ── Модал (шторка) ── */
+  .modal {
+    position:fixed; inset:0; z-index:200;
+    display:flex; flex-direction:column; justify-content:flex-end;
+    background:rgba(0,0,0,.5);
+    opacity:0; pointer-events:none; transition:opacity .22s;
+  }
+  .modal.open { opacity:1; pointer-events:all; }
+  .modal-sheet {
+    background: var(--tg-bg);
+    border-radius:14px 14px 0 0;
+    display:flex; flex-direction:column;
+    max-height:90vh;
+    padding-bottom: max(env(safe-area-inset-bottom),8px);
+    transform:translateY(60px);
+    transition:transform .26s cubic-bezier(.32,1,.52,1);
+  }
+  .modal.open .modal-sheet { transform:translateY(0); }
+  .modal-handle {
+    width:36px; height:4px; border-radius:2px;
+    background:rgba(255,255,255,.18);
+    margin:8px auto 0; flex-shrink:0;
+  }
+  .modal-head {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:14px 16px 8px; flex-shrink:0;
+  }
+  .modal-head-title { font-size:20px; font-weight:700; letter-spacing:-.4px; }
+  .modal-close-btn {
+    width:30px; height:30px; border-radius:50%;
+    background:var(--tg-sec-bg); border:none;
+    color:var(--tg-hint); font-size:15px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .modal-cols {
+    display:grid;
+    grid-template-columns:22px 42px 1fr 72px;
+    gap:0 12px;
+    padding:2px 16px 8px; flex-shrink:0;
+    font-size:11px; color:var(--tg-hint);
+    text-transform:uppercase; letter-spacing:.4px;
+  }
+  .modal-cols span:last-child { text-align:right; }
+  .modal-body { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .modal-body::-webkit-scrollbar { display:none; }
+  .modal-foot {
+    padding:10px 16px;
+    display:grid; grid-template-columns:1fr 1fr; gap:10px;
+    flex-shrink:0; border-top:.5px solid var(--sep);
+  }
+
+  /* ── Строки каталога ── */
+  .crow {
+    display:grid;
+    grid-template-columns:22px 42px 1fr 72px;
+    align-items:center; gap:0 12px;
+    padding:11px 16px; cursor:pointer; position:relative;
+    transition:background .1s;
+  }
+  .crow:active { background:rgba(255,255,255,.05); }
+  .crow + .crow::before {
+    content:''; position:absolute; top:0; left:76px; right:0;
+    height:.5px; background:var(--sep);
+  }
+  .crow-chk {
+    width:22px; height:22px; border-radius:6px;
+    border:1.5px solid var(--tg-hint);
+    display:flex; align-items:center; justify-content:center;
+    transition:all .15s; flex-shrink:0;
+  }
+  .crow-chk.on { background:var(--tg-btn); border-color:var(--tg-btn); }
+  .crow-chk.on::after {
+    content:''; width:11px; height:7px;
+    border-left:2px solid #fff; border-bottom:2px solid #fff;
+    transform:rotate(-45deg) translateY(-1px); display:block;
+  }
+  .crow-emoji {
+    width:42px; height:42px; border-radius:10px;
+    background:var(--tg-sec-bg);
+    display:flex; align-items:center; justify-content:center;
+    font-size:24px; flex-shrink:0;
+  }
+  .crow-info { min-width:0; }
+  .crow-name { font-size:15px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .crow-vol  { font-size:12px; color:var(--tg-hint); margin-top:2px; display:flex; align-items:center; gap:5px; }
+  .crow-pct  { font-size:11px; font-weight:500; padding:1px 5px; border-radius:4px; }
+  .crow-floor { text-align:right; }
+  .crow-floor-lbl { font-size:11px; color:var(--tg-hint); }
+  .crow-floor-val { font-size:14px; font-weight:600; margin-top:1px; }
+
+  /* ── Страница сравнения ── */
+  .cmp-wrap { padding:8px 16px 40px; flex:1; }
+  .cmp-nft {
+    background:var(--tg-sec-bg); border-radius:var(--r);
+    padding:16px; display:flex; align-items:center; gap:14px; margin-bottom:12px;
+  }
+  .cmp-nft-emoji {
+    width:68px; height:68px; border-radius:14px;
+    background:var(--tg-bg);
+    display:flex; align-items:center; justify-content:center; font-size:42px; flex-shrink:0;
+  }
+  .cmp-nft-title { font-size:19px; font-weight:700; }
+  .cmp-nft-sub   { font-size:13px; color:var(--tg-hint); margin-top:4px; }
+
+  .win-card {
+    border-radius:var(--r); padding:12px 16px;
+    display:flex; align-items:center; gap:12px; margin-bottom:12px;
+  }
+  .win-card.blue  { background:rgba(41,121,255,.12); }
+  .win-card.green { background:rgba(52,199,89,.12);  }
+  .win-card.equal { background:var(--tg-sec-bg);     }
+  .win-icon { font-size:28px; }
+  .win-lbl  { font-size:12px; color:var(--tg-hint); }
+  .win-ttl  { font-size:15px; font-weight:600; margin-top:1px; }
+  .win-save { font-size:13px; color:var(--green); margin-top:2px; }
+
+  .mkt-pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .mkt-tile { background:var(--tg-sec-bg); border-radius:var(--r); padding:14px; position:relative; }
+  .mkt-tile.best { border:1.5px solid var(--green); }
+  .best-tag {
+    position:absolute; top:-9px; right:12px;
+    background:var(--green); color:#000;
+    font-size:10px; font-weight:700;
+    padding:2px 8px; border-radius:10px; text-transform:uppercase;
+  }
+  .mkt-hdr { display:flex; align-items:center; gap:6px; margin-bottom:10px; }
+  .mkt-dot { width:7px; height:7px; border-radius:50%; }
+  .dot-gg { background:#6c63ff; }
+  .dot-pt { background:#2dd4bf; }
+  .mkt-nm  { font-size:12px; color:var(--tg-hint); font-weight:500; }
+  .mkt-price { font-size:20px; font-weight:700; letter-spacing:-.5px; }
+  .mkt-ton   { font-size:13px; color:var(--tg-hint); font-weight:400; }
+  .mkt-usd   { font-size:12px; color:var(--tg-hint); margin-top:4px; }
+  .mkt-cnt   { font-size:12px; color:var(--tg-hint); margin-top:5px; }
+  .mkt-open  {
+    display:block; margin-top:10px; text-align:center;
+    padding:8px; border-radius:8px;
+    font-size:13px; font-weight:600;
+    background:rgba(255,255,255,.07); color:var(--tg-text);
+    border:none; font-family:inherit; width:100%; cursor:pointer;
+    text-decoration:none;
+  }
+  .mkt-open:active { opacity:.7; }
+
+  .stats-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:12px; }
+  .stat { background:var(--tg-sec-bg); border-radius:10px; padding:10px 12px; text-align:center; }
+  .stat-v { font-size:15px; font-weight:700; }
+  .stat-l { font-size:11px; color:var(--tg-hint); margin-top:3px; }
+
+  /* ── Loader / Empty ── */
+  .loader {
+    flex:1; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:14px; padding:40px;
+  }
+  .spinner {
+    width:28px; height:28px;
+    border:2.5px solid rgba(255,255,255,.1);
+    border-top-color:var(--tg-btn);
+    border-radius:50%;
+    animation:spin .65s linear infinite;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .spinner-txt { font-size:14px; color:var(--tg-hint); }
+
+  .empty {
+    flex:1; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    text-align:center; padding:40px 24px; gap:10px;
+  }
+  .empty-ico   { font-size:56px; }
+  .empty-title { font-size:17px; font-weight:600; }
+  .empty-sub   { font-size:14px; color:var(--tg-hint); line-height:1.4; }
+
+  .fade { animation:fadeUp .2s ease; }
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(6px); }
+    to   { opacity:1; transform:translateY(0);   }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ ГЛАВНАЯ ══ -->
+<div class="page active" id="pgHome">
+  <div class="navbar">
+    <div class="navbar-inner">
+      <div class="navbar-title">NFT Gifts</div>
+    </div>
+  </div>
+
+  <div class="searchbar">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+    </svg>
+    <input id="hs" placeholder="Toy Bears, Plush Pepes…" autocomplete="off"/>
+    <button class="s-clear" id="hc">✕</button>
+  </div>
+
+  <div style="padding:12px 16px 0">
+    <div class="tl">
+      <div class="ti" id="openCat">
+        <div class="ti-icon">🗂️</div>
+        <div class="ti-body">
+          <div class="ti-title">Все коллекции</div>
+          <div class="ti-sub">Выбери и сравни цены</div>
+        </div>
+        <span class="chevron">›</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-label">ТОП ПО ОБЪЁМУ</div>
+  <div style="padding:0 16px 40px">
+    <div class="tl" id="topList"></div>
+  </div>
+</div>
+
+<!-- ══ СРАВНЕНИЕ ══ -->
+<div class="page" id="pgCmp">
+  <div class="navbar">
+    <div class="navbar-inner">
+      <button class="back-btn" id="backBtn">
+        <svg viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 1L1 8l7 7"/>
+        </svg>
+        Назад
+      </button>
+      <div class="navbar-title" id="cmpTitle">—</div>
+    </div>
+  </div>
+  <div id="cmpContent" style="flex:1;display:flex;flex-direction:column;overflow-y:auto"></div>
+</div>
+
+<!-- ══ МОДАЛ КАТАЛОГ ══ -->
+<div class="modal" id="catModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-head-title">Коллекции</div>
+      <button class="modal-close-btn" id="catClose">✕</button>
+    </div>
+    <div class="searchbar" style="margin:0 16px 8px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input id="cs" placeholder="Название или описание" autocomplete="off"/>
+    </div>
+    <div class="modal-cols">
+      <span></span><span></span>
+      <span>Коллекция</span>
+      <span style="text-align:right">Флор</span>
+    </div>
+    <div class="modal-body" id="catList"></div>
+    <div class="modal-foot">
+      <button class="btn btn-s" id="catReset">Сбросить</button>
+      <button class="btn btn-p" id="catApply">Применить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+// ── Данные ──────────────────────────────────────────────────────────
+const COLS = [
+  { name:'Plush Pepes',    slug:'plushpepe',    e:'🐸', vol:'29,1K', pct:-86,  floor:8.4   },
+  { name:'Toy Bears',      slug:'toybear',      e:'🧸', vol:'27K',   pct:+155, floor:43    },
+  { name:'Swiss Watches',  slug:'swisswatch',   e:'⌚', vol:'3,8K',  pct:+124, floor:53.1  },
+  { name:'Scared Cats',    slug:'scaredcat',    e:'🐈', vol:'2,2K',  pct:-69,  floor:155   },
+  { name:'Heart Lockets',  slug:'heartlocket',  e:'💝', vol:'1,8K',  pct:0,    floor:1900  },
+  { name:"Durov's Caps",   slug:'durovscap',    e:'🧢', vol:'1,4K',  pct:-81,  floor:720   },
+  { name:'Loot Bags',      slug:'lootbag',      e:'👜', vol:'698',   pct:-42,  floor:165   },
+  { name:'Input Keys',     slug:'inputkey',     e:'⌨️', vol:'690,1', pct:+497, floor:6.2   },
+  { name:'Jelly Bunnies',  slug:'jellybunny',   e:'🐰', vol:'540',   pct:+38,  floor:12.5  },
+  { name:'Vintage Cigars', slug:'vintagecigar', e:'🚬', vol:'320',   pct:-15,  floor:28    },
+  { name:'Evil Eyes',      slug:'evileye',      e:'👁️', vol:'289',   pct:+72,  floor:45    },
+  { name:'Lol Pops',       slug:'lolpop',       e:'🍭', vol:'210',   pct:+12,  floor:18    },
+];
+
+// Fragment CDN — картинки для каждой коллекции (первый NFT)
+function giftImg(slug, fallbackEmoji, size='40px') {
+  return \`<img src="https://nft.fragment.com/gift/\${slug}-1.medium.jpg"
+    alt="" style="width:\${size};height:\${size};object-fit:contain;border-radius:10px;background:var(--tg-bg)"
+    onerror="this.outerHTML='<span style=font-size:22px>\${fallbackEmoji}</span>"/>\`;
+}
+const MKTS = {
+  'Plush Pepes':    {gg:{f:8.4,n:1820},  pt:{f:9.1,n:1140}},
+  'Toy Bears':      {gg:{f:43,n:1240},   pt:{f:40.5,n:892}},
+  'Swiss Watches':  {gg:{f:53.1,n:340},  pt:{f:55,n:280}},
+  'Scared Cats':    {gg:{f:155,n:210},   pt:{f:148,n:175}},
+  'Heart Lockets':  {gg:{f:1900,n:42},   pt:{f:1950,n:38}},
+  "Durov's Caps":   {gg:{f:720,n:88},    pt:{f:720,n:64}},
+  'Loot Bags':      {gg:{f:165,n:145},   pt:{f:159,n:110}},
+  'Input Keys':     {gg:{f:6.2,n:2100},  pt:{f:6.5,n:1890}},
+  'Jelly Bunnies':  {gg:{f:12.5,n:980},  pt:{f:11.8,n:770}},
+  'Vintage Cigars': {gg:{f:28,n:420},    pt:{f:29.5,n:310}},
+  'Evil Eyes':      {gg:{f:45,n:620},    pt:{f:47.5,n:480}},
+  'Lol Pops':       {gg:{f:18,n:1050},   pt:{f:17.2,n:840}},
+};
+
+let tonUsd = 3.1;
+fetch('https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=usd')
+  .then(r=>r.json()).then(d=>{ tonUsd = d?.['the-open-network']?.usd || tonUsd; }).catch(()=>{});
+
+function fmt(f) {
+  if (f>=1000) return (f/1000).toFixed(1)+'K';
+  if (f>=10)   return f.toFixed(1);
+  return f.toFixed(2);
+}
+
+// ── Главная ──────────────────────────────────────────────────────────
+function renderHome() {
+  const list = document.getElementById('topList');
+  list.innerHTML = COLS.slice(0,8).map((c,i) => {
+    const p = c.pct;
+    const b = p>0?`<span class="bdg bdg-g">+${p}%</span>`:p<0?`<span class="bdg bdg-r">${p}%</span>`:'';
+    return `<div class="ti" data-n="${c.name}" style="animation-delay:${i*.04}s">
+      <div class="ti-icon" style="overflow:hidden;padding:2px">${giftImg(c.slug, c.e)}</div>
+      <div class="ti-body">
+        <div class="ti-title">${c.name}</div>
+        <div class="ti-sub">Флор ◈ ${fmt(c.floor)} TON</div>
+      </div>
+      <div class="ti-right"><div class="ti-val">◈ ${c.vol}</div>${b}</div>
+      <span class="chevron">›</span>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.ti').forEach(el=>el.addEventListener('click',()=>openCmp(el.dataset.n)));
+}
+
+// ── Сравнение ────────────────────────────────────────────────────────
+function openCmp(name) {
+  document.getElementById('pgHome').classList.remove('active');
+  document.getElementById('pgCmp').classList.add('active');
+  document.getElementById('cmpTitle').textContent = name;
+  if (tg) tg.BackButton.show();
+
+  const el = document.getElementById('cmpContent');
+  el.innerHTML = `<div class="loader"><div class="spinner"></div><div class="spinner-txt">Загружаем данные…</div></div>`;
+  setTimeout(()=>renderCmp(name), 480);
+}
+
+function renderCmp(name) {
+  const col = COLS.find(c=>c.name===name);
+  const mkt = MKTS[name];
+  const el  = document.getElementById('cmpContent');
+  if (!col||!mkt) { el.innerHTML=`<div class="empty"><div class="empty-ico">😕</div><div class="empty-title">Нет данных</div></div>`; return; }
+
+  const {gg,pt} = mkt;
+  let win='';
+  if (gg.f < pt.f) {
+    const s=((pt.f-gg.f)/pt.f*100).toFixed(1);
+    win=`<div class="win-card blue"><div class="win-icon">💙</div><div><div class="win-lbl">Лучшая цена</div><div class="win-ttl">Getgems дешевле</div><div class="win-save">Экономия ${s}% — ${(pt.f-gg.f).toFixed(2)} TON</div></div></div>`;
+  } else if (pt.f < gg.f) {
+    const s=((gg.f-pt.f)/gg.f*100).toFixed(1);
+    win=`<div class="win-card green"><div class="win-icon">🩵</div><div><div class="win-lbl">Лучшая цена</div><div class="win-ttl">Portals дешевле</div><div class="win-save">Экономия ${s}% — ${(gg.f-pt.f).toFixed(2)} TON</div></div></div>`;
+  } else {
+    win=`<div class="win-card equal"><div class="win-icon">⚖️</div><div><div class="win-lbl">Сравнение</div><div class="win-ttl">Цены одинаковые</div></div></div>`;
+  }
+
+  const bg=gg.f<=pt.f, bp=pt.f<=gg.f;
+  const avg=((gg.f+pt.f)/2).toFixed(2), diff=Math.abs(gg.f-pt.f).toFixed(2), mn=Math.min(gg.f,pt.f);
+
+  el.innerHTML=`<div class="cmp-wrap fade">
+    <div class="cmp-nft">
+      <div class="cmp-nft-emoji" style="overflow:hidden;padding:4px">${giftImg(col.slug, col.e, '60px')}</div>
+      <div>
+        <div class="cmp-nft-title">${col.name}</div>
+        <div class="cmp-nft-sub">NFT-подарок · TON</div>
+        <div style="margin-top:6px"><span class="bdg ${col.pct>0?'bdg-g':col.pct<0?'bdg-r':'bdg-b'}">${col.pct>0?'+':''}${col.pct}% за 24ч</span></div>
+      </div>
+    </div>
+    ${win}
+    <div class="mkt-pair">
+      <div class="mkt-tile ${bg?'best':''}">
+        ${bg?'<div class="best-tag">Лучше</div>':''}
+        <div class="mkt-hdr"><div class="mkt-dot dot-gg"></div><span class="mkt-nm">Getgems</span></div>
+        <div class="mkt-price">${fmt(gg.f)} <span class="mkt-ton">TON</span></div>
+        <div class="mkt-usd">≈ $${(gg.f*tonUsd).toFixed(1)}</div>
+        <div class="mkt-cnt">${gg.n} листингов</div>
+        <a class="mkt-open" href="https://getgems.io" target="_blank">Открыть →</a>
+      </div>
+      <div class="mkt-tile ${bp?'best':''}">
+        ${bp?'<div class="best-tag">Лучше</div>':''}
+        <div class="mkt-hdr"><div class="mkt-dot dot-pt"></div><span class="mkt-nm">Portals</span></div>
+        <div class="mkt-price">${fmt(pt.f)} <span class="mkt-ton">TON</span></div>
+        <div class="mkt-usd">≈ $${(pt.f*tonUsd).toFixed(1)}</div>
+        <div class="mkt-cnt">${pt.n} листингов</div>
+        <a class="mkt-open" href="https://t.me/portals_market_bot" target="_blank">Открыть →</a>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat"><div class="stat-v">${fmt(mn)}</div><div class="stat-l">Мин TON</div></div>
+      <div class="stat"><div class="stat-v">${avg}</div><div class="stat-l">Среднее</div></div>
+      <div class="stat"><div class="stat-v">${diff}</div><div class="stat-l">Разница</div></div>
+    </div>
+  </div>`;
+}
+
+// ── Назад ────────────────────────────────────────────────────────────
+function goHome() {
+  document.getElementById('pgCmp').classList.remove('active');
+  document.getElementById('pgHome').classList.add('active');
+  if (tg) tg.BackButton.hide();
+}
+document.getElementById('backBtn').addEventListener('click', goHome);
+if (tg) tg.BackButton.onClick(goHome);
+
+// ── Поиск на главной ─────────────────────────────────────────────────
+const hs = document.getElementById('hs');
+const hc = document.getElementById('hc');
+hs.addEventListener('input', ()=>{
+  hc.style.display = hs.value ? 'block' : 'none';
+  const m = COLS.find(c=>c.name.toLowerCase().includes(hs.value.toLowerCase()));
+  if (m && hs.value.length > 1) openCmp(m.name);
+});
+hc.addEventListener('click', ()=>{ hs.value=''; hc.style.display='none'; });
+
+// ── Каталог ──────────────────────────────────────────────────────────
+let sel = new Set();
+
+document.getElementById('openCat').addEventListener('click', ()=>{
+  renderCatList('');
+  document.getElementById('catModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+});
+function closeCat() {
+  document.getElementById('catModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+document.getElementById('catClose').addEventListener('click', closeCat);
+document.getElementById('catModal').addEventListener('click', e=>{
+  if (e.target===document.getElementById('catModal')) closeCat();
+});
+document.getElementById('cs').addEventListener('input', e=>renderCatList(e.target.value));
+
+function renderCatList(q) {
+  const filtered = COLS.filter(c=>c.name.toLowerCase().includes(q.toLowerCase()));
+  const list = document.getElementById('catList');
+  list.innerHTML = filtered.map(c=>{
+    const on = sel.has(c.name);
+    const p  = c.pct;
+    const ph = p!==0?`<span class="crow-pct ${p>0?'bdg-g':'bdg-r'}">${p>0?'+':''}${p}%</span>`:'';
+    return `<div class="crow" data-n="${c.name}">
+      <div class="crow-chk ${on?'on':''}"></div>
+      <div class="crow-emoji" style="overflow:hidden;padding:3px">${giftImg(c.slug, c.e, '36px')}</div>
+      <div class="crow-info">
+        <div class="crow-name">${c.name}</div>
+        <div class="crow-vol"><span>◈ ${c.vol}</span>${ph}</div>
+      </div>
+      <div class="crow-floor">
+        <div class="crow-floor-lbl">Флор</div>
+        <div class="crow-floor-val">◈ ${fmt(c.floor)}</div>
+      </div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.crow').forEach(r=>r.addEventListener('click',()=>{
+    sel.has(r.dataset.n)?sel.delete(r.dataset.n):sel.add(r.dataset.n);
+    renderCatList(document.getElementById('cs').value);
+  }));
+}
+
+document.getElementById('catReset').addEventListener('click', ()=>{
+  sel.clear(); renderCatList(document.getElementById('cs').value);
+});
+document.getElementById('catApply').addEventListener('click', ()=>{
+  closeCat();
+  if (sel.size > 0) openCmp([...sel][0]);
+});
+
+// ── Init ─────────────────────────────────────────────────────────────
+renderHome();
+</script>
+</body>
+</html>
